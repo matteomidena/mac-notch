@@ -85,25 +85,45 @@ private struct SettingsDisclosure: View {
 private struct GeneralTab: View {
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @AppStorage(BatterySaverMode.key) private var batterySaver = BatterySaverMode.automatic
+    @AppStorage(MenuBarPreference.key) private var showMenuBarIcon = true
     var body: some View {
+        // Grouped like the Agents tab. A second Text in a control's label renders as its subtitle.
         Form {
-            Picker("Battery saver", selection: $batterySaver) {
-                ForEach(BatterySaverMode.allCases, id: \.self) { Text($0.title) }
-            }
-            Text("Lower frame rates, and the closed notch holds still. Automatic also follows macOS Low Power Mode.")
-                .font(.caption).foregroundStyle(.secondary)
-            Toggle("Launch at Login", isOn: $launchAtLogin)
-                .onChange(of: launchAtLogin) { _, on in
-                    do {
-                        if on { try SMAppService.mainApp.register() }
-                        else { try SMAppService.mainApp.unregister() }
-                    } catch {
-                        log.error("launch at login toggle failed: \(error)")
-                        launchAtLogin = SMAppService.mainApp.status == .enabled
-                    }
+            Section {
+                Toggle(isOn: $showMenuBarIcon) {
+                    Text("Show in menu bar")
+                    Text("The gear next to the notch's tabs always opens Settings.")
                 }
+                .onChange(of: showMenuBarIcon) { _, _ in
+                    NotificationCenter.default.post(name: .menuBarPreferenceChanged, object: nil)
+                }
+                Toggle("Launch at login", isOn: $launchAtLogin)
+                    .onChange(of: launchAtLogin) { _, on in
+                        do {
+                            if on { try SMAppService.mainApp.register() }
+                            else { try SMAppService.mainApp.unregister() }
+                        } catch {
+                            log.error("launch at login toggle failed: \(error)")
+                            launchAtLogin = SMAppService.mainApp.status == .enabled
+                        }
+                    }
+            }
+            Section {
+                Picker(selection: $batterySaver) {
+                    ForEach(BatterySaverMode.allCases, id: \.self) { Text($0.title) }
+                } label: {
+                    Text("Battery saver")
+                    Text("Lower frame rates, and the closed notch holds still. Automatic also follows Low Power Mode.")
+                }
+            }
+            // Quit also lives in the menu bar icon's menu; here it stays reachable when the icon is hidden.
+            Section {
+                LabeledContent("Quit OpenNotch") {
+                    Button("Quit") { NSApp.terminate(nil) }
+                }
+            }
         }
-        .padding(20)
+        .formStyle(.grouped)
     }
 }
 

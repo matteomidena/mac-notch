@@ -158,6 +158,23 @@ private struct TabPill: View {
     }
 }
 
+/// Round button at the end of the tab pill that opens Settings. Always shown, so Settings is
+/// reachable from the notch whether or not the menu bar icon is.
+private struct SettingsButton: View {
+    var body: some View {
+        Button { NotificationCenter.default.post(name: .openNotchSettings, object: nil) } label: {
+            Image(systemName: "gearshape").font(.system(size: 13))
+                .foregroundStyle(Hex.muted)
+                .frame(width: NotchViewModel.pillHeight, height: NotchViewModel.pillHeight)
+                .background(.black, in: Circle())
+                .overlay(Circle().strokeBorder(Hex.line(0.10), lineWidth: 1))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help("OpenNotch Settings")
+    }
+}
+
 struct NotchShell: View {
     let model: NotchViewModel
     var agentMarks: [AgentKind: Image] = [:]
@@ -173,9 +190,12 @@ struct NotchShell: View {
                 .clipped()
                 .offset(x: model.ambientShift)
             if model.isOpen {
-                TabPill(model: model)
-                    .padding(.top, model.footprint.height + NotchViewModel.pillGap)
-                    .transition(.notchContent)
+                HStack(spacing: NotchViewModel.pillGap) {
+                    TabPill(model: model)
+                    SettingsButton()
+                }
+                .padding(.top, model.footprint.height + NotchViewModel.pillGap)
+                .transition(.notchContent)
             }
         }
         .sensoryFeedback(.alignment, trigger: model.isOpen) { _, open in open }

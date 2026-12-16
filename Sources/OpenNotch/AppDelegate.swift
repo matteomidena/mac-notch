@@ -124,7 +124,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.loadInstalledPlugins(host: host, runtime: rt, loader: loader, blocklist: bl)
         }
 
+        MenuBarPreference.registerDefault()
         setUpStatusItem()
+        applyMenuBarPreference()
+        // Not UserDefaults.didChangeNotification: hiding a status item makes AppKit write its own
+        // visibility default, which would re-enter this handler on every write until the stack overflows.
+        NotificationCenter.default.addObserver(forName: .menuBarPreferenceChanged, object: nil,
+                                               queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.applyMenuBarPreference() }
+        }
+        NotificationCenter.default.addObserver(forName: .openNotchSettings, object: nil,
+                                               queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.openSettings() }
+        }
+    }
+
+    /// Opening the app again (from Finder or Spotlight) while it runs shows Settings. With the menu bar
+    /// icon hidden and the notch hidden too (fullscreen), this is the way back in.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        openSettings()
+        return false
+    }
+
+    private func applyMenuBarPreference() {
+        let show = MenuBarPreference.showsIcon
+        if statusItem?.isVisible != show { statusItem?.isVisible = show }
     }
 
     /// Load every `*.notchplugin` in the folder that isn't already loaded or
